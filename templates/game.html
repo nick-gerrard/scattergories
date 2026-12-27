@@ -1,0 +1,108 @@
+{{define "game"}}<div id="game" hx-get="/r/{{.Code}}/state?v={{.Version}}" hx-trigger="every 1500ms, refresh" hx-target="#game" hx-swap="outerHTML" data-phase="{{.Phase}}" data-round="{{.Round}}">
+{{if eq .Phase "setup"}}
+  <section class="paper">
+    <h2>Players</h2>
+    <ul class="chips">{{range .People}}<li{{if .You}} class="you"{{end}}>{{.Nick}}</li>{{end}}</ul>
+    <button type="button" class="btn primary wide" hx-post="/r/{{.Code}}/start" hx-vals='{"round":"{{.Round}}"}'{{if not .CanStart}} disabled{{end}}>Start the game</button>
+    {{if not .CanStart}}<p class="quiet">You need at least 2 players. Send them the link above.</p>{{end}}
+  </section>
+  <section class="paper">
+    <h2>Settings</h2>
+    {{range .Options}}{{$name := .Name}}
+    <div class="option" role="group" aria-label="{{.Label}}">
+      <span>{{.Label}}</span>
+      <div class="seg">{{range .Choices}}<button type="button" aria-pressed="{{.On}}" hx-post="/r/{{$.Code}}/settings" hx-vals='{"{{$name}}":"{{.Value}}"}'>{{.Label}}</button>{{end}}</div>
+    </div>
+    {{end}}
+    <div class="option" role="group" aria-label="Who can find this room">
+      <span>Room</span>
+      <div class="seg">
+        <button type="button" aria-pressed="{{not .Public}}" hx-post="/r/{{.Code}}/settings" hx-vals='{"public":"0"}'>Private</button>
+        <button type="button" aria-pressed="{{.Public}}" hx-post="/r/{{.Code}}/settings" hx-vals='{"public":"1"}'>Listed</button>
+      </div>
+    </div>
+  </section>
+  <section class="paper">
+    <h2>House categories</h2>
+    <p class="quiet">Add your own. They get used before the built-in ones.</p>
+    <form class="join-row" hx-post="/r/{{.Code}}/house">
+      <input id="house-text" name="text" maxlength="70" autocomplete="off" aria-label="New category" placeholder="A bet you'd never take">
+      <button class="btn" type="submit">Add</button>
+    </form>
+    {{if .House}}<ul class="rows">{{range .House}}
+      <li><span class="grow">{{.Text}} <small>{{.By}}</small></span><button type="button" class="btn small" aria-label="Remove {{.Text}}" hx-post="/r/{{$.Code}}/house/remove" hx-vals='{"num":"{{.Num}}"}'>Remove</button></li>{{end}}
+    </ul>{{end}}
+  </section>
+  <p class="footer-act"><button type="button" class="link" hx-post="/r/{{.Code}}/leave" hx-confirm="Leave this room?">Leave room</button></p>
+
+{{else if eq .Phase "writing"}}
+  <div class="clockbar">
+    <div class="die" aria-label="The letter is {{.Letter}}">{{.Letter}}</div>
+    <div class="grow">Round {{.Round}} of {{.Rounds}}</div>
+    {{if .Deadline}}<div class="timer" role="timer" data-deadline="{{.Deadline}}" data-now="{{.Now}}"></div>{{end}}
+  </div>
+  <div id="sheet" class="paper sheet" data-save="/r/{{.Code}}/answers">
+    <input type="hidden" name="round" value="{{.Round}}">
+    {{range .Sheet}}
+    <div class="line">
+      <label for="a{{.I}}"><span class="n">{{.Num}}</span>{{.Text}}</label>
+      <input id="a{{.I}}" name="a{{.I}}" value="{{.Answer}}" maxlength="60" autocomplete="off" autocapitalize="sentences" enterkeyhint="next" placeholder="{{$.Letter}}…">
+    </div>
+    {{end}}
+  </div>
+  {{template "progress" .}}
+
+{{else if eq .Phase "review"}}
+  <div class="clockbar">
+    <div class="die still" aria-label="The letter is {{.Letter}}">{{.Letter}}</div>
+    <div class="grow"><small>Category {{.CatNum}} of {{.CatN}}</small><h2 class="cat">{{.CatText}}</h2></div>
+  </div>
+  <ul class="paper answers">
+    {{range .Answers}}
+    <li class="v-{{.Verdict}}">
+      <div class="grow"><small>{{.Nick}}{{if .You}} (you){{end}}</small>
+        <p class="ans">{{if .Text}}{{.Text}}{{else}}<span class="quiet">left blank</span>{{end}}</p></div>
+      <div class="judge">
+        {{if ne .Verdict "blank"}}<span class="note">{{.Note}}</span>{{end}}
+        {{if .CanVeto}}<button type="button" class="btn small veto" aria-pressed="{{.MyVeto}}" hx-post="/r/{{$.Code}}/veto" hx-vals='{"cat":"{{$.Cat}}","player":"{{.Num}}"}' aria-label="Veto {{.Nick}}'s answer">Veto{{if .Votes}} {{.Votes}}/{{.Voters}}{{end}}</button>
+        {{else if .Votes}}<small>Vetoes {{.Votes}}/{{.Voters}}</small>{{end}}
+      </div>
+    </li>
+    {{end}}
+  </ul>
+  <div class="actions">
+    {{if .Cat}}<button type="button" class="btn" hx-post="/r/{{.Code}}/review" hx-vals='{"cat":"{{.Cat}}","back":"1"}'>Back</button>{{end}}
+    <button type="button" class="btn primary grow" hx-post="/r/{{.Code}}/review" hx-vals='{"cat":"{{.Cat}}"}'>{{if .Last}}Add up the scores{{else}}Next category{{end}}</button>
+  </div>
+  <p class="quiet center">An answer is out when more than half the other players veto it.</p>
+
+{{else}}
+  {{if .Over}}<h2 class="headline">{{range $i, $w := .Winners}}{{if $i}} &amp; {{end}}{{$w}}{{end}} {{if eq (len .Winners) 1}}wins{{else}}tie{{end}}!</h2>
+  {{else}}<h2 class="headline">After round {{.Round}} of {{.Rounds}}</h2>{{end}}
+  <ol class="paper standings">
+    {{range .Standings}}<li{{if .You}} class="you"{{end}}><span class="n">{{.Rank}}</span><span class="grow">{{.Nick}}</span>{{if .Playing}}<small>+{{.RoundScore}}</small>{{end}}<b>{{.Score}}</b></li>{{end}}
+  </ol>
+  <div class="actions">
+    {{if .Over}}<button type="button" class="btn primary grow" hx-post="/r/{{.Code}}/reset" hx-vals='{"round":"{{.Round}}"}'>Play again</button>
+    {{else}}<button type="button" class="btn primary grow" hx-post="/r/{{.Code}}/start" hx-vals='{"round":"{{.Round}}"}'>Next round</button>{{end}}
+  </div>
+{{end}}
+{{if ne .Phase "setup"}}
+  <p class="footer-act">
+    {{if not .Over}}<button type="button" class="link" hx-post="/r/{{.Code}}/reset" hx-vals='{"round":"{{.Round}}"}' hx-confirm="End this game for everyone and go back to setup? Scores are lost.">End game</button>{{end}}
+    <button type="button" class="link" hx-post="/r/{{.Code}}/leave" hx-confirm="Leave this room? Your score goes with you.">Leave room</button>
+  </p>
+{{end}}
+</div>{{end}}
+
+{{define "progress"}}<div id="progress" hx-get="/r/{{.Code}}/progress" hx-trigger="every 2s" hx-target="#progress" hx-swap="outerHTML">
+  <ul class="chips">{{range .People}}{{if .Playing}}<li class="{{if .Done}}done{{end}}">{{.Nick}}{{if .Done}} ✓<span class="sr"> done</span>{{end}}</li>{{end}}{{end}}</ul>
+  <div class="actions">
+    {{if .Me.Done}}
+    <button type="button" class="btn grow" hx-post="/r/{{.Code}}/done" hx-include="#sheet" hx-vals='{"done":"0"}'>Not done yet</button>
+    <button type="button" class="btn" hx-post="/r/{{.Code}}/finish" hx-include="#sheet" hx-target="#game" hx-confirm="Stop everyone writing and go to the answers?">Stop the round</button>
+    {{else}}
+    <button type="button" class="btn primary grow" hx-post="/r/{{.Code}}/done" hx-include="#sheet" hx-vals='{"done":"1"}'>I'm done</button>
+    {{end}}
+  </div>
+</div>{{end}}

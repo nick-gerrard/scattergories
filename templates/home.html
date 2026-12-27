@@ -1,0 +1,23 @@
+{{template "head" .}}
+<main class="gate">
+  <h1 class="wordmark">Scattergories</h1>
+  <p class="lede">One letter, a list of categories, and a clock. Only answers nobody else wrote score.</p>
+  {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+  <form method="post" action="/create" class="paper gate-form">
+    <label for="nick">Your name</label>
+    <input id="nick" name="nickname" value="{{.Nick}}" maxlength="20" required autocomplete="nickname">
+    <button class="btn primary" type="submit">Create a room</button>
+    <label class="check" for="public"><input id="public" type="checkbox" name="public" value="1"> List it under open rooms</label>
+    <hr>
+    <label for="code">Room code</label>
+    <div class="join-row">
+      <input id="code" name="code" value="{{.Code}}" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD">
+      <button class="btn" type="submit" formaction="/join">Join</button>
+    </div>
+  </form>
+  <section class="lobby">
+    <h2>Open rooms</h2>
+    <div id="lobby-list" hx-get="/lobby" hx-trigger="load, every 5s"></div>
+  </section>
+</main>
+{{template "foot" .}}

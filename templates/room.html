@@ -1,0 +1,9 @@
+{{template "head" .}}
+<header class="top">
+  <span class="wordmark small">Scattergories</span>
+  <button type="button" class="btn small" id="copy-link" data-path="/r/{{.Code}}" aria-label="Copy invite link for room {{.Code}}"><b class="code">{{.Code}}</b> Copy link</button>
+</header>
+<main class="wrap">
+{{template "game" .}}
+</main>
+{{template "foot" .}}

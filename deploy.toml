@@ -1,0 +1,16 @@
+# Deployed by roost (https://github.com/nick-gerrard/roost): when CI passes on main -> live.
+name = "scattergories"
+subdomain = "scattergories"
+on = "ci-pass"
+
+[backend]
+runtime = "go"
+workdir = "."
+project = "."
+build = "/snap/go/current/bin/go build -o scattergories ."
+start = "scattergories"
+health = "/healthz"
+
+[backend.env]
+SCATTER_ADDR = "127.0.0.1:{port}"
+SCATTER_DB = "scattergories.db"
